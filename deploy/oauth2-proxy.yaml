@@ -1,0 +1,94 @@
+# oauth2-proxy devant uptime.ikki.fr, authentification Keycloak (realm ikki-league).
+# Le Secret oauth2-proxy-uptime est cree par la CI (workflow deploy.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oauth2-proxy-uptime
+  namespace: monitoring
+  labels:
+    app: oauth2-proxy-uptime
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oauth2-proxy-uptime
+  template:
+    metadata:
+      labels:
+        app: oauth2-proxy-uptime
+    spec:
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.5
+          args:
+            - --provider=keycloak-oidc
+            - --oidc-issuer-url=https://keycloak.ikki.fr/realms/ikki-league
+            - --email-domain=*
+            - --upstream=file:///dev/null
+            - --http-address=0.0.0.0:4180
+            - --redirect-url=https://uptime.ikki.fr/oauth2/callback
+            - --reverse-proxy=true
+            - --cookie-expire=8h0m0s
+            - --cookie-refresh=30m0s
+          env:
+            - name: OAUTH2_PROXY_CLIENT_ID
+              value: uptime-kuma
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-uptime
+                  key: client-secret
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-uptime
+                  key: cookie-secret
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oauth2-proxy-uptime
+  namespace: monitoring
+spec:
+  selector:
+    app: oauth2-proxy-uptime
+  ports:
+    - name: http
+      port: 4180
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: oauth2-proxy-uptime
+  namespace: monitoring
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: uptime.ikki.fr
+      http:
+        paths:
+          - path: /oauth2
+            pathType: Prefix
+            backend:
+              service:
+                name: oauth2-proxy-uptime
+                port:
+                  name: http

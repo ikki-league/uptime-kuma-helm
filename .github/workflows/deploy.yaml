@@ -26,6 +26,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Deploy oauth2-proxy
+        env:
+          CLIENT_SECRET: ${{ secrets.UPTIME_OAUTH2_CLIENT_SECRET }}
+          COOKIE_SECRET: ${{ secrets.UPTIME_OAUTH2_COOKIE_SECRET }}
+        run: |
+          set -e
+          test -n "$CLIENT_SECRET" && test -n "$COOKIE_SECRET"
+          curl -sLO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          ./kubectl create secret generic oauth2-proxy-uptime -n monitoring \
+            --from-literal=client-secret="$CLIENT_SECRET" \
+            --from-literal=cookie-secret="$COOKIE_SECRET" \
+            --dry-run=client -o yaml | ./kubectl apply -f -
+          ./kubectl apply -f ./deploy/oauth2-proxy.yaml
+          ./kubectl rollout restart deployment/oauth2-proxy-uptime -n monitoring
+          ./kubectl rollout status deployment/oauth2-proxy-uptime -n monitoring --timeout=180s
+
       - name: Deploy uptime-kuma
         run: |
           helm upgrade --install uptime-kuma ./charts/uptime-kuma \
