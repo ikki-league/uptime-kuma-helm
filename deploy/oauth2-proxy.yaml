@@ -79,6 +79,9 @@ kind: Ingress
 metadata:
   name: oauth2-proxy-uptime
   namespace: monitoring
+  annotations:
+    # Le cookie de session porte les tokens Keycloak : buffer par defaut trop petit (502).
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
 spec:
   ingressClassName: nginx
   rules:
