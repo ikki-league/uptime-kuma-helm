@@ -1,0 +1,34 @@
+name: Deploy IKKI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "charts/uptime-kuma/**"
+      - "deploy/**"
+      - ".github/workflows/deploy.yaml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine/helm:3
+    steps:
+      - name: Set the Kubernetes context
+        uses: azure/k8s-set-context@v5
+        with:
+          method: service-account
+          k8s-url: ${{ vars.KUBERNETES_CLUSTER_URL }}
+          k8s-secret: ${{ secrets.KUBERNETES_SECRET }}
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Deploy uptime-kuma
+        run: |
+          helm upgrade --install uptime-kuma ./charts/uptime-kuma \
+            --namespace monitoring \
+            -f ./deploy/ikki-values.yaml \
+            --wait --timeout 5m

@@ -1,0 +1,39 @@
+# Values IKKI League pour le deploiement d'Uptime Kuma dans le namespace monitoring.
+# Les monitors se configurent dans l'UI (stockes en SQLite sur le PVC).
+
+fullnameOverride: uptime-kuma
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # Les snippets sont refuses par ingress-nginx par defaut.
+    # Le websocket fonctionne nativement avec ingress-nginx.
+    nginx.ingress.kubernetes.io/server-snippets: null
+  hosts:
+    - host: uptime.ikki.fr
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: uptime-kuma-tls
+      hosts:
+        - uptime.ikki.fr
+
+volume:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 4Gi
+  storageClassName: csi-cinder-classic
+
+# PVC RWO : evite qu'un nouveau pod attende un volume encore monte par l'ancien.
+strategy:
+  type: Recreate
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
